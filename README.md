@@ -139,3 +139,8 @@ https://download01.logi.com/web/ftp/pub/techsupport/joystick/F710ConnectUtility_
 本项目是非官方社区工具，与 Logitech 没有任何关联，也未获得其认可。
 "Logitech"、"F710" 等名称与商标归 Logitech 所有。本工具仅调用 Logitech 公开发布的官方程序，
 官方程序本身不随本仓库分发。使用本工具造成的任何设备损坏或数据损失由使用者自行承担。
+
+## 许可证
+
+本项目采用 [MIT License](LICENSE) 开源：可自由使用、修改、分发（包括商业用途），
+只需保留版权声明与许可证文本。
