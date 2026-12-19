@@ -1,0 +1,5 @@
+# Local runtime output — do not commit
+F710Tool.log
+DJAPI.dll
+F710ConnectUtility_*.exe
+*.tmp
