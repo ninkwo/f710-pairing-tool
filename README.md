@@ -1,146 +1,163 @@
-# F710Tool —— Logitech F710 无线手柄重新配对工具
+# F710Tool — Re-pairing tool for the Logitech F710 wireless gamepad
 
-一个用于解决 **Logitech F710 手柄与 USB 接收器不匹配、配不上对** 的 Windows 小工具。
-它包装了罗技官方 F710 配对工具，补上它运行时缺失的通信组件，并自动完成界面上的操作与结果检测。
+**English** | [简体中文](README.zh-CN.md)
 
-> 非官方工具，与 Logitech 无关。使用风险自负，详见文末「风险与限制」。
+A small Windows helper for fixing a **Logitech F710 gamepad / USB receiver mismatch** — the two simply won't pair.
+It wraps Logitech's official F710 connection utility, restores the runtime component whose absence makes the
+official tool silently do nothing, and automates the UI clicks and result detection.
 
-## 背景：官方工具为什么会"假死"
+> Unofficial tool, not affiliated with Logitech. Use at your own risk — see [Risks and limitations](#risks-and-limitations).
 
-Logitech 官方的 `F710ConnectUtility_2.15.264.exe` 只是一个界面壳，真正的无线通信层是
-`DJAPI.dll`（Logitech Unifying Software v2.10.13），而它只会从 `%TEMP%` 加载：
+## Background: why the official tool "pretends" to work
+
+Logitech's official `F710ConnectUtility_2.15.264.exe` is only a UI shell. The actual wireless layer is
+`DJAPI.dll` (Logitech Unifying Software v2.10.13), which it loads only from `%TEMP%`:
 
 ```
 %TEMP%\DJAPI.dll
 ```
 
-在不少机器上这个文件缺失（被清理软件删掉、换机器、从未安装过）。
-此时官方程序**界面完全正常**——能点"继续"、能显示四步说明、倒计时也会跑——
-但底层一次设备通信都不会发生，配对必然失败，而且**不报任何错**。
+On many machines this file is missing (removed by cleanup tools, a new machine, never installed).
+The official program's UI still works perfectly — you can click Continue, it shows the four steps, the
+countdown runs — but **it never performs a single device I/O**, pairing always fails, and **no error is shown**.
 
-这个 `DJAPI.dll` 其实内嵌在官方 exe 的资源段里（一个 241,664 字节的 PE 资源），
-于是本工具直接把它提取出来放回 `%TEMP%`，官方工具立刻就恢复正常工作了。
+`DJAPI.dll` is actually embedded in the official exe's resource section (a 241,664-byte PE resource).
+This tool extracts it and writes it back to `%TEMP%`, and the official tool immediately starts working.
 
-## 它做什么
+## What it does
 
-1. 从 **Logitech 官方 CDN** 下载 `F710ConnectUtility_2.15.264.exe` 并校验 SHA256
-   （仓库不包含罗技的二进制文件，首次运行时在本地生成）
-2. 从该 exe 的资源段提取 `DJAPI.dll` 到本地并校验 SHA256
-3. 检查接收器状态：只有正常模式（`PID_C21F` 或 `PID_C219`）才继续；
-   检测到 **DFU 模式（`PID_C22F`）** 直接拒绝执行
-4. 把 DLL 写入 `%TEMP%`，启动官方配对程序，自动点击「继续」
-5. 轮询窗口文字：出现「已连接」即判定成功；超时或程序退出则报失败
+1. Downloads `F710ConnectUtility_2.15.264.exe` from **Logitech's official CDN** and verifies its SHA256
+   (this repo does not ship Logitech binaries; they are generated locally on first run)
+2. Extracts `DJAPI.dll` from the exe's resource section and verifies its SHA256
+3. Checks the receiver state: continues only in normal mode (`PID_C21F` or `PID_C219`);
+   **refuses to run** if it detects DFU mode (`PID_C22F`)
+4. Writes the DLL to `%TEMP%`, launches the official utility, clicks **Continue** (`继续`) automatically
+5. Polls the dialog text: **Connected** (`已连接`) means success; timeout or program exit means failure
 
-## 环境要求
+## Requirements
 
-- Windows 10 / 11，自带 PowerShell 5.1
-- 首次运行需要联网（从罗技官方下载约 2 MB 的程序）
-- 一只处于正常模式的 F710 接收器 + 对应的手柄
+- Windows 10 / 11 with the built-in PowerShell 5.1
+- Internet access on first run (downloads a ~2 MB program from Logitech)
+- One F710 receiver in normal mode + its gamepad
 
-## 用法
+## Usage
 
-1. 只插要配对的**一只**接收器（多只请拔掉其余的）
-2. 双击 `F710Tool.cmd`
-3. 工具会自动启动官方程序并点「继续」，然后按提示做四步：
+1. Plug in only the **one** receiver you want to pair (unplug any others)
+2. Double-click `F710Tool.cmd`
+3. The tool launches the official program and clicks Continue; then follow the on-screen steps:
 
-   1. **拔下接收器**
-   2. **取出一节电池**（让手柄彻底断电）
-   3. **把接收器插回同一个 USB 口**
-   4. **30 秒内把电池装回手柄**
+   1. **Unplug the receiver**
+   2. **Remove one battery** (so the gamepad is fully powered off)
+   3. **Plug the receiver back into the same USB port**
+   4. **Reinsert the battery within 30 seconds**
 
-4. 界面下方出现「已连接」即成功，工具会自动检测到并结束
+4. When the window shows **Connected** (`已连接`), pairing is complete and the tool exits automatically.
 
-### 为什么必须拔电池
+### Why the battery must really be removed
 
-手柄只在自己**上电的那一瞬间**向接收器广播自己的 ID。电池一直在里面，工具就等不到
-"重新上电"这个事件，倒计时走完必然超时。这一步任何软件都无法替代。
+The gamepad only broadcasts its ID to the receiver **at the moment it powers on**. If the battery stays in,
+the tool never sees a "power-up" event and the countdown will inevitably time out. No software can substitute
+for this step.
 
-### 参数
+### Options
 
-| 命令 | 作用 |
+| Command | Purpose |
 |---|---|
-| `F710Tool.cmd` | 配一套：准备文件 → 启动 → 自动点继续 → 监测结果 |
-| `F710Tool.cmd -Verify` | 配完后采样 XInput，验证手柄真的在送数据 |
-| `F710Tool.cmd -Diagnose` | 只检查接收器状态，不做任何操作 |
-| `F710Tool.cmd -NoAuto` | 不自动点「继续」，由你手动点 |
+| `F710Tool.cmd` | Pair one set: prepare files → launch → auto-click Continue → watch result |
+| `F710Tool.cmd -Verify` | After pairing, sample XInput to verify the gamepad is really streaming data |
+| `F710Tool.cmd -Diagnose` | Only check receiver state; do nothing else |
+| `F710Tool.cmd -NoAuto` | Do not auto-click Continue; you click it manually |
 
-### 退出码
+### Exit codes
 
-| 码 | 含义 |
+| Code | Meaning |
 |---|---|
-| 0 | 成功 |
-| 1 | 文件缺失或下载/提取失败 |
-| 2 | 检测到 DFU 模式（C22F），已拒绝 |
-| 3 | 未插接收器 |
-| 4 | 插了多个接收器 |
-| 5 | 官方程序意外退出 |
-| 6 | 5 分钟内未出现「已连接」 |
+| 0 | Success |
+| 1 | Missing files, or download / extraction failed |
+| 2 | DFU mode (`C22F`) detected — refused |
+| 3 | No receiver plugged in |
+| 4 | Multiple receivers plugged in |
+| 5 | Official program exited unexpectedly |
+| 6 | **Connected** not seen within 5 minutes |
 
-### 验证
+### Verification
 
-`Win+R` 输入 `joy.cpl` → 双击"XBOX 360 手柄" → 属性，动动摇杆 / 按按键看是否有反应。
-手柄顶部有 **X / D** 模式开关：想用 XInput 就拨到 **X**（设备会枚举为 `PID_C21F`），
-拨到 D 则是 DirectInput（`PID_C219`）。切换开关不需要重新配对。
+`Win+R` → `joy.cpl` → double-click "Xbox 360 Controller" → Properties, then move the sticks / press buttons.
+The gamepad has an **X / D** mode switch on top: set it to **X** for XInput (enumerates as `PID_C21F`),
+or **D** for DirectInput (`PID_C219`). Switching modes does **not** require re-pairing.
 
-## 文件
+### Localized UI note
 
-| 文件 | 说明 | 是否提交到仓库 |
+The official utility's dialogs are localized (Chinese `继续` / `已连接` on Chinese Windows, presumably
+`Continue` / `Connected` on English Windows). The tool's auto-click, step detection and success detection
+accept both the Chinese and the English labels; the `-NoAuto` switch is available if the automation does not
+match your locale.
+
+## Files
+
+| File | Description | Committed to the repo? |
 |---|---|---|
-| `F710Tool.cmd` | 双击入口 | 是 |
-| `F710Tool.ps1` | 主逻辑 | 是 |
-| `README.md` | 本文件 | 是 |
-| `.gitignore` | 忽略日志和本地生成的罗技二进制 | 是 |
-| `F710ConnectUtility_2.15.264.exe` | 官方程序，首次运行时下载 | 否 |
-| `DJAPI.dll` | 从官方程序提取，首次运行时生成 | 否 |
-| `F710Tool.log` | 本地操作日志（含接收器序列号） | 否 |
+| `F710Tool.cmd` | Double-click entry point | Yes |
+| `F710Tool.ps1` | Main logic | Yes |
+| `README.md` | English README | Yes |
+| `README.zh-CN.md` | Chinese README | Yes |
+| `.gitignore` | Ignores logs and locally generated Logitech binaries | Yes |
+| `F710ConnectUtility_2.15.264.exe` | Official program; downloaded on first run | No |
+| `DJAPI.dll` | Extracted from the official program on first run | No |
+| `F710Tool.log` | Local operation log (contains receiver serial numbers) | No |
 
-校验值：
+Checksums:
 
-- `F710ConnectUtility_2.15.264.exe`：SHA256 `E8B3400ACAD4C3563D8CE6ABB564A3D29F24E04CD9B44962819392B07B31E67A`
-- `DJAPI.dll`：SHA256 `185D70216AC1053E39A2AEA11FE7BCBFBF5E241401C2C659764B3B3C7FE20202`
+- `F710ConnectUtility_2.15.264.exe`: SHA256 `E8B3400ACAD4C3563D8CE6ABB564A3D29F24E04CD9B44962819392B07B31E67A`
+- `DJAPI.dll`: SHA256 `185D70216AC1053E39A2AEA11FE7BCBFBF5E241401C2C659764B3B3C7FE20202`
 
-官方程序下载地址：
+Official download URL:
 
 ```
 https://download01.logi.com/web/ftp/pub/techsupport/joystick/F710ConnectUtility_2.15.264.exe
 ```
 
-如果自动下载失败，可以手动下载后放到 `F710Tool.ps1` 同目录，工具会自动提取 DLL。
+If the automatic download fails, download it manually and place it next to `F710Tool.ps1`; the tool will
+extract the DLL automatically.
 
-## 风险与限制
+## Risks and limitations
 
-- **接收器处于 DFU 模式（`PID_C22F`）时无法修复。** 此时接收器射频关闭，
-  配对必然失败；继续写入可能把它彻底写死在 bootloader 里。本工具会直接拒绝执行。
-  这种状态需要 Logitech 从未公开的固件包，本工具救不回来。
-- **必须真的取出电池**，否则必然超时（见上文）。
-- 单独购买的"全新"接收器很多本身就是不匹配/来路不明的，别只买接收器；
-  要买就买手柄 + 接收器整套。
-- 不要在配对过程中拖动/关闭工具窗口，也不要在 DFU 状态反复尝试。
+- **A receiver already stuck in DFU mode (`PID_C22F`) cannot be repaired.** Its radio is off, pairing
+  necessarily fails, and further writes may leave it permanently stuck in the bootloader. The tool refuses
+  to run in this state. Recovery would require a firmware package Logitech has never published.
+- **The battery must really be removed**, otherwise the countdown will time out (see above).
+- Many "brand new" standalone receivers sold online are themselves mismatched or of unknown origin.
+  Buy the gamepad + receiver as a complete set instead of just a receiver.
+- Do not drag or close the tool window during pairing, and do not retry repeatedly while the receiver is in
+  DFU mode.
 
-## 隐私
+## Privacy
 
-- 本地日志 `F710Tool.log` 写在脚本同目录，内容包含接收器序列号和操作时间；
-  已加入 `.gitignore`，不会被提交。分享工具时不要把它一起打包。
-- 工具不收集、不上传任何数据；唯一的网络访问是从 Logitech 官方 CDN 下载官方程序。
+- The local log `F710Tool.log` is written next to the script and contains receiver serial numbers and
+  timestamps. It is listed in `.gitignore` and is never committed. Do not bundle it when sharing the tool.
+- The tool collects and uploads nothing. Its only network access is downloading the official program from
+  Logitech's CDN.
 
-## 原理备注（给好奇的人）
+## How it works (for the curious)
 
-- 官方程序启动时会尝试加载 `%TEMP%\DJAPI.dll`（`Unifying Software 2.10.13`，32 位），
-  缺失时它不会报错，只是空转。
-- 本工具从官方 exe 的资源目录中找出最大的 PE 资源（`MZ` 开头）原样写出；纯 PowerShell 实现，
-  不依赖 Python / pefile 等外部组件。
-- 配对状态下接收器的 PID 变化：`C21F`（XInput 正常）→ `C22F`（DFU 模式）→ 成功后回到 `C21F`。
-  `C219` 是 DirectInput 模式的正常 PID。
-- 「自动点继续」通过向官方窗口的「继续」按钮发送 `BM_CLICK` 实现；「成功检测」通过枚举窗口
-  子控件文字是否包含「已连接」实现。
+- On startup the official program tries to load `%TEMP%\DJAPI.dll` (Unifying Software 2.10.13, 32-bit).
+  When it is missing, the program shows no error and simply idles.
+- The tool walks the resource directory of the official exe and writes out the largest PE resource
+  (`MZ` header) as-is. It is implemented in pure PowerShell with no external dependencies such as Python
+  or pefile.
+- Receiver PIDs during the process: `C21F` (XInput, normal) → `C22F` (DFU mode) → back to `C21F` after
+  success. `C219` is the normal DirectInput PID.
+- "Auto-click Continue" sends `BM_CLICK` to the official window's Continue button; "success detection"
+  enumerates the child controls' text looking for `已连接` / `Connected`.
 
-## 免责声明
+## Disclaimer
 
-本项目是非官方社区工具，与 Logitech 没有任何关联，也未获得其认可。
-"Logitech"、"F710" 等名称与商标归 Logitech 所有。本工具仅调用 Logitech 公开发布的官方程序，
-官方程序本身不随本仓库分发。使用本工具造成的任何设备损坏或数据损失由使用者自行承担。
+This is an unofficial community tool. It is not affiliated with, endorsed by, or sponsored by Logitech.
+"Logitech" and "F710" are trademarks of Logitech. The tool only invokes the official program that Logitech
+publicly distributes; that program is not redistributed in this repository. Any device damage or data loss
+caused by using this tool is the user's own responsibility.
 
-## 许可证
+## License
 
-本项目采用 [MIT License](LICENSE) 开源：可自由使用、修改、分发（包括商业用途），
-只需保留版权声明与许可证文本。
+This project is released under the [MIT License](LICENSE): free to use, modify and distribute (including
+commercially), provided that the copyright notice and license text are retained.

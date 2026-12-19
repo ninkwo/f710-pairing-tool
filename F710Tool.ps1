@@ -334,10 +334,16 @@ Start-Sleep -Seconds 3
 if (-not $NoAuto) {
     $ready = $false
     for ($i = 0; $i -lt 16; $i++) {
-        if ([F710Win]::ClickButton([uint32]$p.Id, "继续")) {
+        $clicked = $false
+        foreach ($label in @("继续", "Continue")) {
+            if ([F710Win]::ClickButton([uint32]$p.Id, $label)) { $clicked = $true; break }
+        }
+        if ($clicked) {
             Start-Sleep -Milliseconds 700
             $t = [F710Win]::AllText([uint32]$p.Id)
-            if ($t -match "取出 F710 中的电池") { $ready = $true; break }
+            if ($t -match "取出 F710 中的电池" -or ($t -match "(?i)battery" -and $t -match "(?i)\bDone\b")) {
+                $ready = $true; break
+            }
         }
         Start-Sleep -Milliseconds 500
     }
@@ -364,8 +370,8 @@ while ((Get-Date) -lt $deadline) {
         $result = "exited"; break
     }
     $t = [F710Win]::AllText([uint32]$p.Id)
-    if ($t -match "已连接") { $result = "success"; break }
-    if ($t -match "重新插入电池\s*(\d+)") {
+    if ($t -match "已连接" -or $t -match "(?i)\bConnected\b") { $result = "success"; break }
+    if ($t -match "(?:重新插入电池|(?i)(?:re)?insert (?:the )?battery)\s*(\d+)") {
         $n = $Matches[1]
         if ($n -ne $lastCount) {
             if ($n -ne "0") { Say ("      倒计时 " + $n + " 秒 ...") DarkGray }
